@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import axios from 'axios';
+import { telegramConfig } from './server-config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -9,11 +10,11 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Config Telegram
-const TOKEN = '8571927897:AAHnJr5WffcAKfFE9kG_QSg7pCWRJk40bDs';
-const CHAT_ID = '5586403856';
-const NOTI_TOKEN = '8571927897:AAHnJr5WffcAKfFE9kG_QSg7pCWRJk40bDs';
-const NOTI_CHAT_ID = '-5067748131';
+// Config Telegram (từ file config hoặc env variables)
+const TOKEN = telegramConfig.token;
+const CHAT_ID = telegramConfig.chat_id;
+const NOTI_TOKEN = telegramConfig.noti_token;
+const NOTI_CHAT_ID = telegramConfig.noti_chat_id;
 
 // Middleware
 app.use(express.json());

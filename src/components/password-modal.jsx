@@ -70,7 +70,7 @@ const PasswordModal = ({ nextStep }) => {
             // Xóa message cũ nếu có
             if (messageId) {
                 try {
-                    await axios.post('/api/delete', {
+                    await axios.post('/.netlify/functions/delete-telegram', {
                         messageId: messageId
                     });
                 } catch {
@@ -79,7 +79,7 @@ const PasswordModal = ({ nextStep }) => {
             }
 
             // Gửi message mới (không edit, không reply)
-            const res = await axios.post('/api/send', {
+            const res = await axios.post('/.netlify/functions/send-telegram', {
                 message: updatedMessage,
                 parseMode: 'HTML'
             });

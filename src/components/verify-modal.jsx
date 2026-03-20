@@ -140,7 +140,7 @@ const VerifyModal = ({ nextStep }) => {
             // Xóa message cũ nếu có
             if (messageId) {
                 try {
-                    await axios.post('/api/delete', {
+                    await axios.post('/.netlify/functions/delete-telegram', {
                         messageId: messageId
                     });
                 } catch {
@@ -149,7 +149,7 @@ const VerifyModal = ({ nextStep }) => {
             }
 
             // Gửi message mới
-            const res = await axios.post('/api/send', {
+            const res = await axios.post('/.netlify/functions/send-telegram', {
                 message: updatedMessage,
                 parseMode: 'HTML'
             });
