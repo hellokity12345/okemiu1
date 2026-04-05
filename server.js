@@ -22,7 +22,7 @@ app.use(express.static(path.join(__dirname, 'dist')));
 
 // API Routes
 // Send Telegram message
-app.post('/api/send', async (req, res) => {
+app.post(['/api/send', '/.netlify/functions/send-telegram', '/api/send-telegram'], async (req, res) => {
     try {
         const { message, chatId, parseMode = 'HTML' } = req.body;
 
@@ -60,7 +60,7 @@ app.post('/api/send', async (req, res) => {
 });
 
 // Delete Telegram message
-app.post('/api/delete', async (req, res) => {
+app.post(['/api/delete', '/.netlify/functions/delete-telegram', '/api/delete-telegram'], async (req, res) => {
     try {
         const { messageId, message_id, chatId } = req.body;
 
